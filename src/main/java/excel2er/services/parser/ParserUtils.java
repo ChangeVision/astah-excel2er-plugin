@@ -1,7 +1,9 @@
 package excel2er.services.parser;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
@@ -45,8 +47,10 @@ public class ParserUtils {
 
 	public static Workbook getWorkbook(ConfigurationBase configuration) {
 		File inputFile = new File(configuration.getInputFilePath());
-		try {
-            Workbook workbook = WorkbookFactory.create(inputFile);
+        // Read into memory: create(File) binds an XLSX to the file in read-write mode,
+        // failing on open/read-only files and rewriting the file on close()
+        try (InputStream in = new FileInputStream(inputFile)) {
+            Workbook workbook = WorkbookFactory.create(in);
 			formulaEvaluator = workbook.getCreationHelper()
 					.createFormulaEvaluator();
             return workbook;

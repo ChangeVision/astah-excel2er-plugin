@@ -1,8 +1,17 @@
 package excel2er.services.parser;
 
 import static org.hamcrest.CoreMatchers.is;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.poi.ooxml.POIXMLException;
@@ -67,6 +76,46 @@ public class ParserUtilsTest {
 		assertThat(workbook.getSheetName(0), is("Sheet1"));
 	}
 
+    @Test
+    public void should_not_modify_xlsx_file_when_closing_workbook()
+            throws Exception {
+        Path tempFile = copyResourceToTempFile("newstyle.xlsx");
+        try {
+            byte[] originalBytes = Files.readAllBytes(tempFile);
+            Configuration conf = new Configuration();
+            conf.setInputFilePath(tempFile.toString());
+
+            try (Workbook workbook = ParserUtils.getWorkbook(conf)) {
+                assertThat(workbook.getSheetName(0), is("Sheet1"));
+            }
+
+            assertArrayEquals(originalBytes, Files.readAllBytes(tempFile));
+        } finally {
+            Files.deleteIfExists(tempFile);
+        }
+    }
+
+    @Test
+    public void should_load_and_close_read_only_xlsx_file()
+            throws Exception {
+        Path tempFile = copyResourceToTempFile("newstyle.xlsx");
+        File file = tempFile.toFile();
+        try {
+            assumeTrue(file.setReadOnly());
+            assumeTrue(!file.canWrite());
+
+            Configuration conf = new Configuration();
+            conf.setInputFilePath(tempFile.toString());
+
+            try (Workbook workbook = ParserUtils.getWorkbook(conf)) {
+                assertThat(workbook.getSheetName(0), is("Sheet1"));
+            }
+        } finally {
+            file.setWritable(true);
+            Files.deleteIfExists(tempFile);
+        }
+    }
+
 	@Test
 	public void should_get_value_from_stringtype_cell() throws Exception {
 		Configuration conf = new Configuration();
@@ -94,4 +143,12 @@ public class ParserUtilsTest {
 	private String getWorkspaceFilePath(String filename) {
 		return this.getClass().getResource(filename).getFile();
 	}
+
+    private Path copyResourceToTempFile(String filename) throws IOException {
+        Path tempFile = Files.createTempFile("parser-utils-test-", "-" + filename);
+        try (InputStream in = this.getClass().getResourceAsStream(filename)) {
+            Files.copy(in, tempFile, StandardCopyOption.REPLACE_EXISTING);
+        }
+        return tempFile;
+    }
 }
